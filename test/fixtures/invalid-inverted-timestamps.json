@@ -1,0 +1,28 @@
+{
+  "ohr_version": "0.1",
+  "record_id": "test-00000000-0000-4000-8000-000000000004",
+  "reference": "test-004",
+  "issuer": {
+    "name": "TEST FIXTURE — not a real handoff"
+  },
+  "requester_agent": {
+    "id": "test-requester-agent",
+    "operator_accountable": true
+  },
+  "specialist_agent": {
+    "id": "test-specialist-agent",
+    "operator_accountable": true
+  },
+  "timeline": {
+    "routed_at": "2026-01-01T10:00:00.123456+00:00",
+    "handoff_started_at": "2026-01-01T09:30:00.654321+00:00",
+    "verdict_at": "2026-01-01T11:00:00.000001+00:00"
+  },
+  "verdict": {
+    "outcome": "success",
+    "statement": "TEST FIXTURE — not a real handoff. Inverted timestamps case."
+  },
+  "integrity": {
+    "hash": "d161d83b412a76274a16692a6fda9f3733632cc1f57fb1bf3c74b6021b9c3c23"
+  }
+}
