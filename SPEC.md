@@ -52,6 +52,7 @@ Ces éléments n'ont pas de source certaine aujourd'hui et sont absents du forma
 - la détection, l'acceptation et la livraison (`detected_at`, `accepted_at`, `delivered_at`) ;
 - l'auteur du verdict et le litige (`judged_by`, `dispute`) ;
 - l'URL de l'émetteur et la page de publication (`issuer.url`, `publication`) ;
-- la correction d'un record (`supersedes`).
+- la correction d'un record (`supersedes`) ;
+- le schéma d'authentification d'un blocage (`block.auth_scheme`, [proposition 0002](docs/proposals/0002-auth-block-context.md)). Les valeurs acceptées et la procédure d'ajout sont tenues dans le [registre des schémas](docs/registry/schemes.md).
 
 Sont aussi hors du format : signature cryptographique, DID, registre interrogeable, API d'émission pour des tiers.
