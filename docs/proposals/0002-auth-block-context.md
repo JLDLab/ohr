@@ -40,7 +40,7 @@ All fields are optional. A record without `block` stays valid.
 | `block.error_source` | enum | Where the code was read: `www_authenticate_header`, `response_body`, `token_endpoint` |
 | `block.issuer` | string | Authorization server that issued or refused the credential. Host only in public records (see Privacy) |
 | `block.requested_scope` | array of strings | Scopes the requester asked for or believed it held |
-| `block.auth_scheme` | enum | `oauth2`, `api_key`, `hmac`, `jwt`, `mtls`, `other` |
+| `block.auth_scheme` | string | Authentication scheme of the refused call. Free text, not an enum. Recommended values: `oauth2`, `api_key`, `hmac`, `jwt`, `mtls`, `other` (see [`auth_scheme` is free text](#auth_scheme-is-free-text)) |
 | `block.observed_at` | RFC 3339 timestamp | When the refusal was observed |
 
 Example:
@@ -58,6 +58,31 @@ Example:
   }
 }
 ```
+
+## `auth_scheme` is free text
+
+`block.auth_scheme` is a string, not a strict enumeration. The known values
+(`oauth2`, `api_key`, `hmac`, `jwt`, `mtls`, `other`) are recommended values,
+kept in the [scheme registry](../registry/schemes.md).
+
+- **JSON schema 0.2.** The field is declared `"type": "string"`, with the
+  known values in `examples` or in the description, and without `enum`:
+
+  ```json
+  "auth_scheme": {
+    "type": "string",
+    "description": "Authentication scheme. Recommended values: see docs/registry/schemes.md.",
+    "examples": ["oauth2", "api_key", "hmac", "jwt", "mtls", "other"]
+  }
+  ```
+
+- **Validator.** An unknown value produces a warning, never an error. The
+  record stays valid.
+- **Readers.** A reader never fails on an unknown value. It keeps the value
+  and displays it as is.
+
+A new value added to the registry therefore invalidates no existing record,
+validator or reader.
 
 ## What this answers
 
