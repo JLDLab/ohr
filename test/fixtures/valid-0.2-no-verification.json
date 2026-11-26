@@ -1,0 +1,28 @@
+{
+  "ohr_version": "0.2",
+  "record_id": "test-00000000-0000-4000-8000-000000000005",
+  "reference": "test-005",
+  "issuer": {
+    "name": "TEST FIXTURE — not a real handoff"
+  },
+  "requester_agent": {
+    "id": "test-requester-agent",
+    "operator_accountable": true
+  },
+  "specialist_agent": {
+    "id": "test-specialist-agent",
+    "operator_accountable": true
+  },
+  "timeline": {
+    "routed_at": "2026-01-01T10:00:00.123456+00:00",
+    "handoff_started_at": "2026-01-01T10:30:00.654321+00:00",
+    "verdict_at": "2026-01-01T11:00:00.000001+00:00"
+  },
+  "verdict": {
+    "outcome": "success",
+    "statement": "TEST FIXTURE — not a real handoff. Success case, v0.2 without verification."
+  },
+  "integrity": {
+    "hash": "06c09c1c97bec3b6d09e84d63ea8e0659a32e8a2c9069d7055e59308fa9b04c4"
+  }
+}
