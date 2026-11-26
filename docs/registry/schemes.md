@@ -6,7 +6,7 @@ Ce fichier répond à deux questions : qui tient la liste des valeurs de schéma
 
 ## Valeurs acceptées aujourd'hui
 
-**Aucune.** OHR v0.1 ([SPEC.md](../../SPEC.md), [`schema/ohr-0.1.json`](../../schema/ohr-0.1.json)) n'a pas de champ de schéma. Un record v0.1 qui en contient un est refusé, car aucun champ supplémentaire n'est admis.
+**Aucune.** OHR v0.1 ([SPEC.md](../../SPEC.md), [`schema/ohr-0.1.json`](../../schema/ohr-0.1.json)) n'a pas de champ de schéma. Un record v0.1 qui en contient un est refusé, car aucun champ supplémentaire n'est admis. Le brouillon 0.2 ([`schema/ohr-0.2.json`](../../schema/ohr-0.2.json), [proposition 0003](../proposals/0003-verification.md)) n'en a pas non plus : il ajoute seulement le bloc `verification`.
 
 ### Valeurs proposées, non acceptées
 
@@ -52,3 +52,4 @@ Une valeur ajoutée au registre ne rend donc invalide aucun record, aucun valida
 |---|---|---|
 | 21/11/2026 | Création du registre. Aucune valeur acceptée. Valeurs de `block.auth_scheme` listées comme proposées. | [0002](../proposals/0002-auth-block-context.md) |
 | 21/11/2026 | `block.auth_scheme` est un texte libre. Les valeurs connues deviennent des valeurs recommandées. Une valeur inconnue produit un avertissement du validateur, jamais une erreur. | [0002](../proposals/0002-auth-block-context.md) |
+| 27/11/2026 | Aucune valeur de schéma d'authentification ajoutée. La proposition 0003 (brouillon, cible 0.2, non adoptée) introduit le bloc `verification`, dont `criterion.type` et `method` sont des énumérations strictes, distinctes de `block.auth_scheme`. Faut-il les tenir dans un registre comme celui-ci : question ouverte n° 4 de la 0003. | [0003](../proposals/0003-verification.md) |

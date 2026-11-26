@@ -23,3 +23,14 @@ Pour votre propre record :
 3. Lancez `npx ohr-validate mon-record.json`. Le hash étant devenu faux, l'erreur `/integrity/hash` affiche la valeur recalculée : reportez-la dans `integrity.hash`, puis relancez pour obtenir `VALID`.
 
 Le paquet n'est pas publié sur npm : lancez toujours la commande depuis la racine de ce dépôt. Ailleurs, `npx` chercherait un paquet de ce nom sur le registre.
+
+## OHR 0.2 (brouillon, non adopté)
+
+La version 0.2 ajoute un bloc optionnel `verification`, qui dit comment le verdict a été établi : critère visé, méthode de constat (`issuer_replay`, `issuer_confirmation`, `requester_attestation`), date du constat et résultat (`pass` ou `fail`). Champs, exemples et questions ouvertes : [proposition 0003](docs/proposals/0003-verification.md). Schéma : [schema/ohr-0.2.json](schema/ohr-0.2.json).
+
+- Le validateur applique le schéma de la version déclarée dans `ohr_version` (`"0.1"` ou `"0.2"`). Tout record 0.1 valide le reste.
+- En 0.2, `verification.result` vaut `pass` si et seulement si `verdict.outcome` vaut `success` ; sinon le record est refusé.
+- Le bloc ne contient aucune donnée client : ni URL, ni hôte, ni identifiant de compte, ni secret.
+- Aucun record réel ne porte encore ce bloc. La 0.2 n'est pas taguée.
+
+Exemples : `npx ohr-validate test/fixtures/valid-0.2-success.json` affiche `VALID` ; `test/fixtures/invalid-0.2-inconsistent-result.json` affiche `INVALID` avec l'erreur `/verification/result`.
