@@ -3,11 +3,15 @@
 const { createHash } = require('node:crypto');
 const Ajv2020 = require('ajv/dist/2020').default;
 const addFormats = require('ajv-formats').default;
-const schema = require('../schema/ohr-0.1.json');
+const schemaV01 = require('../schema/ohr-0.1.json');
+const schemaV02 = require('../schema/ohr-0.2.json');
 
 const ajv = new Ajv2020({ allErrors: true, strict: true });
 addFormats(ajv);
-const validateSchema = ajv.compile(schema);
+const VALIDATORS = { '0.1': ajv.compile(schemaV01), '0.2': ajv.compile(schemaV02) };
+const VERSIONS = Object.keys(VALIDATORS);
+/** Valeurs recommandées de block.auth_scheme : une seule source, les examples du schéma 0.2. */
+const RECOMMENDED_AUTH_SCHEMES = schemaV02.properties.block.properties.auth_scheme.examples;
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -104,23 +108,81 @@ function describeSchemaError(error) {
       return `valeur non conforme au motif ${params.pattern}`;
     case 'minLength':
       return 'valeur vide';
+    case 'maxLength':
+      return `texte trop long : ${params.limit} caractères au plus`;
+    case 'minProperties':
+      return 'objet vide';
+    case 'minimum':
+    case 'maximum':
+      return `valeur hors bornes : ${params.comparison} ${params.limit}`;
     default:
       return message;
   }
 }
 
+/**
+ * Le schéma est choisi d'après ohr_version. Une version absente ou inconnue
+ * est contrôlée contre le schéma 0.1, qui la refuse ; le message cite alors
+ * toutes les versions connues.
+ */
 function checkSchema(record) {
-  if (validateSchema(record)) return [];
-  return validateSchema.errors
+  const version = isObject(record) ? record.ohr_version : undefined;
+  const validate = Object.hasOwn(VALIDATORS, version) ? VALIDATORS[version] : VALIDATORS['0.1'];
+  if (validate(record)) return [];
+  return validate.errors
     .filter((e) => e.keyword !== 'if') // doublon de l'erreur de la branche then/else
-    .map((e) => ({ path: e.instancePath || '/', reason: describeSchemaError(e) }));
+    .map((e) => {
+      if (e.instancePath === '/ohr_version' && e.keyword === 'const') {
+        return {
+          path: '/ohr_version',
+          reason: `valeur attendue parmi : ${VERSIONS.map((v) => JSON.stringify(v)).join(', ')}`,
+        };
+      }
+      return { path: e.instancePath || '/', reason: describeSchemaError(e) };
+    });
+}
+
+/** 0.2 : verification.result vaut pass si et seulement si verdict.outcome vaut success. */
+function checkVerification(record) {
+  if (record.ohr_version !== '0.2' || !isObject(record.verification)) return [];
+  const { result } = record.verification;
+  const outcome = isObject(record.verdict) ? record.verdict.outcome : undefined;
+  const expected = { success: 'pass', failure: 'fail' }[outcome];
+  if (!expected || (result !== 'pass' && result !== 'fail')) return []; // déjà signalé par le schéma
+  if (result === expected) return [];
+  return [
+    {
+      path: '/verification/result',
+      reason: `incohérent avec le verdict : result « ${result} », verdict.outcome « ${outcome} » (attendu « ${expected} »)`,
+    },
+  ];
 }
 
 /** Renvoie la liste des erreurs d'un record déjà parsé ; vide si valide. */
 function validateRecord(record) {
   const errors = checkSchema(record);
-  if (isObject(record)) errors.push(...checkTimeline(record), ...checkHash(record));
+  if (isObject(record)) {
+    errors.push(...checkTimeline(record), ...checkVerification(record), ...checkHash(record));
+  }
   return errors;
 }
 
-module.exports = { canonicalize, computeHash, validateRecord };
+/**
+ * Avertissements : ne rendent jamais un record invalide.
+ * 0.2 : block.auth_scheme absent du registre des valeurs recommandées.
+ */
+function warnRecord(record) {
+  if (!isObject(record) || record.ohr_version !== '0.2' || !isObject(record.block)) return [];
+  const scheme = record.block.auth_scheme;
+  if (typeof scheme !== 'string' || scheme === '' || RECOMMENDED_AUTH_SCHEMES.includes(scheme)) {
+    return [];
+  }
+  return [
+    {
+      path: '/block/auth_scheme',
+      reason: `valeur non répertoriée « ${scheme} », conservée telle quelle (valeurs recommandées : ${RECOMMENDED_AUTH_SCHEMES.join(', ')} ; voir docs/registry/schemes.md)`,
+    },
+  ];
+}
+
+module.exports = { canonicalize, computeHash, validateRecord, warnRecord, RECOMMENDED_AUTH_SCHEMES };

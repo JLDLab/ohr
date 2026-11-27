@@ -1,0 +1,44 @@
+{
+  "ohr_version": "0.2",
+  "record_id": "test-00000000-0000-4000-8000-000000000007",
+  "reference": "test-007",
+  "issuer": {
+    "name": "TEST FIXTURE — not a real handoff"
+  },
+  "requester_agent": {
+    "id": "test-requester-agent",
+    "operator_accountable": true
+  },
+  "specialist_agent": {
+    "id": "test-specialist-agent",
+    "operator_accountable": true
+  },
+  "timeline": {
+    "routed_at": "2026-01-01T10:00:00.123456+00:00",
+    "handoff_started_at": "2026-01-01T10:30:00.654321+00:00",
+    "verdict_at": "2026-01-01T11:00:00.000001+00:00"
+  },
+  "verdict": {
+    "outcome": "success",
+    "statement": "TEST FIXTURE — not a real handoff. Success case, v0.2 with block and verification."
+  },
+  "block": {
+    "http_status": 401,
+    "error_source": "www_authenticate_header",
+    "auth_scheme": "oauth2",
+    "observed_at": "2026-01-01T09:58:00.000001+00:00"
+  },
+  "verification": {
+    "criterion": {
+      "type": "http_2xx",
+      "statement": "TEST FIXTURE — the read call that returned 401 returns a 2xx status."
+    },
+    "method": "issuer_confirmation",
+    "checked_at": "2026-01-01T10:55:00.000001+00:00",
+    "result": "pass",
+    "observed_status": 200
+  },
+  "integrity": {
+    "hash": "e193755d5df6ad780da517be2ea8ba06054cb738fcce47d8ece92f4089bfa4a4"
+  }
+}

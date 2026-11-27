@@ -2,7 +2,7 @@
 'use strict';
 
 const { readFileSync } = require('node:fs');
-const { validateRecord } = require('./index.js');
+const { validateRecord, warnRecord } = require('./index.js');
 
 const USAGE = 'Usage : ohr-validate <fichier.json>';
 
@@ -34,6 +34,8 @@ function main(args) {
   } catch (error) {
     return report([{ path: '/', reason: `JSON illisible : ${error.message}` }]);
   }
+  // Avertissements sur stderr : la sortie standard et le code de retour n'en dépendent pas.
+  for (const { path, reason } of warnRecord(record)) console.error(`AVERTISSEMENT  ${path} : ${reason}`);
   return report(validateRecord(record));
 }
 

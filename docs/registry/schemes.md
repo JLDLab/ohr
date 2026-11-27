@@ -6,7 +6,7 @@ Ce fichier répond à deux questions : qui tient la liste des valeurs de schéma
 
 ## Valeurs acceptées aujourd'hui
 
-**Aucune.** OHR v0.1 ([SPEC.md](../../SPEC.md), [`schema/ohr-0.1.json`](../../schema/ohr-0.1.json)) n'a pas de champ de schéma. Un record v0.1 qui en contient un est refusé, car aucun champ supplémentaire n'est admis.
+**Aucune.** OHR v0.1 ([SPEC.md](../../SPEC.md), [`schema/ohr-0.1.json`](../../schema/ohr-0.1.json)) n'a pas de champ de schéma. Un record v0.1 qui en contient un est refusé, car aucun champ supplémentaire n'est admis. Le brouillon 0.2 ([`schema/ohr-0.2.json`](../../schema/ohr-0.2.json)) porte `block.auth_scheme`, mais il n'est ni adopté ni tagué : aucune valeur n'est donc acceptée à ce jour.
 
 ### Valeurs proposées, non acceptées
 
@@ -52,3 +52,6 @@ Une valeur ajoutée au registre ne rend donc invalide aucun record, aucun valida
 |---|---|---|
 | 21/11/2026 | Création du registre. Aucune valeur acceptée. Valeurs de `block.auth_scheme` listées comme proposées. | [0002](../proposals/0002-auth-block-context.md) |
 | 21/11/2026 | `block.auth_scheme` est un texte libre. Les valeurs connues deviennent des valeurs recommandées. Une valeur inconnue produit un avertissement du validateur, jamais une erreur. | [0002](../proposals/0002-auth-block-context.md) |
+| 27/11/2026 | Aucune valeur de schéma d'authentification ajoutée. La proposition 0003 (brouillon, cible 0.2, non adoptée) introduit le bloc `verification`, dont `criterion.type` et `method` sont des énumérations strictes, distinctes de `block.auth_scheme`. Faut-il les tenir dans un registre comme celui-ci : question ouverte n° 4 de la 0003. | [0003](../proposals/0003-verification.md) |
+| 27/11/2026 | Le brouillon de schéma 0.2 porte `block.auth_scheme` : texte libre, valeurs recommandées en `examples`, une valeur inconnue produit un avertissement (sur la sortie d'erreur), jamais une erreur. Le brouillon reprend seulement `http_status`, `error_source`, `auth_scheme` et `observed_at` de la 0002. `issuer` (un hôte), `error_code` et `requested_scope` (textes libres qui peuvent nommer un locataire ou une application) n'y sont pas, faute de garantie qu'ils ne portent aucune donnée client. Aucune valeur acceptée tant que la 0.2 n'est pas adoptée. | [0002](../proposals/0002-auth-block-context.md) |
+| 27/11/2026 | Dans le brouillon de schéma 0.2, `block.auth_scheme` reste un texte libre mais doit respecter le motif `^[a-z0-9_-]{1,32}$` : une valeur hors motif (URL, espace, majuscule, plus de 32 caractères) est une erreur. Les valeurs recommandées respectent le motif et ne changent pas. Une valeur conforme mais absente de ce registre produit toujours un avertissement, jamais une erreur. Une valeur proposée à l'ajout doit respecter ce motif. | [0002](../proposals/0002-auth-block-context.md) |

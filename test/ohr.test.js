@@ -7,8 +7,15 @@ const { createHash } = require('node:crypto');
 const { readdirSync, readFileSync } = require('node:fs');
 const path = require('node:path');
 
-const { canonicalize, computeHash, validateRecord } = require('../validate/index.js');
+const {
+  canonicalize,
+  computeHash,
+  validateRecord,
+  warnRecord,
+  RECOMMENDED_AUTH_SCHEMES,
+} = require('../validate/index.js');
 const schema = require('../schema/ohr-0.1.json');
+const schemaV02 = require('../schema/ohr-0.2.json');
 
 const CLI = path.join(__dirname, '..', 'validate', 'cli.js');
 const FIXTURES = path.join(__dirname, 'fixtures');
@@ -34,7 +41,7 @@ test('schéma : le préfixe test- et le nom de fixture vont ensemble', () => {
   assert.ok(validateRecord(disguised).some((e) => e.path === '/issuer/name'));
 });
 
-test('schéma : aucune propriété de score ou de contact', () => {
+const propertyNames = (root) => {
   const names = [];
   (function walk(node) {
     if (Array.isArray(node)) return node.forEach(walk);
@@ -42,10 +49,209 @@ test('schéma : aucune propriété de score ou de contact', () => {
       if (node.properties) names.push(...Object.keys(node.properties));
       Object.values(node).forEach(walk);
     }
-  })(schema);
-  assert.ok(names.includes('record_id'));
+  })(root);
+  return names;
+};
+
+test('schéma : aucune propriété de score ou de contact', () => {
   const forbidden = /score|rating|rank|note|grade|contact|email|phone|mail|tel/i;
-  assert.deepEqual(names.filter((n) => forbidden.test(n)), []);
+  for (const s of [schema, schemaV02]) {
+    const names = propertyNames(s);
+    assert.ok(names.includes('record_id'));
+    assert.deepEqual(names.filter((n) => forbidden.test(n)), []);
+  }
+});
+
+test('schéma 0.2 : aucune propriété pouvant porter une donnée client', () => {
+  const names = propertyNames(schemaV02);
+  assert.ok(names.includes('verification'));
+  // Par segment : operator_accountable n'est pas un identifiant de compte.
+  const forbidden =
+    /^(url|uri|href|link|host|hostname|domain|path|endpoint|account|tenant|client|customer|secret|token|key|header|headers|body|password)s?$/i;
+  assert.deepEqual(names.filter((n) => n.split('_').some((seg) => forbidden.test(seg))), []);
+});
+
+test('schéma 0.1 : verification reste un champ inconnu', () => {
+  const record = load('valid-success.json');
+  record.verification = clone(load('valid-0.2-success.json').verification);
+  assert.ok(validateRecord(rehash(record)).some((e) => /« verification »/.test(e.reason)));
+});
+
+test('version : inconnue ou absente, refusée avec les versions connues', () => {
+  const unknown = load('valid-0.2-success.json');
+  unknown.ohr_version = '0.3';
+  const errors = validateRecord(rehash(unknown));
+  assert.ok(errors.some((e) => e.path === '/ohr_version' && /"0\.1", "0\.2"/.test(e.reason)));
+
+  const missing = load('valid-success.json');
+  delete missing.ohr_version;
+  assert.ok(validateRecord(rehash(missing)).some((e) => /« ohr_version »/.test(e.reason)));
+});
+
+const v02 = (mutate) => {
+  const record = load('valid-0.2-success.json');
+  mutate(record);
+  return validateRecord(rehash(record));
+};
+
+test('0.2 : method inconnue refusée', () => {
+  const errors = v02((r) => (r.verification.method = 'specialist_replay'));
+  assert.ok(errors.some((e) => e.path === '/verification/method'));
+});
+
+test('0.2 : result incohérent avec le verdict, dans les deux sens', () => {
+  const passOnFailure = load('valid-0.2-success.json');
+  passOnFailure.verdict.outcome = 'failure';
+  const errors = validateRecord(rehash(passOnFailure));
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].path, '/verification/result');
+
+  const failOnSuccess = v02((r) => (r.verification.result = 'fail'));
+  assert.equal(failOnSuccess.length, 1);
+  assert.equal(failOnSuccess[0].path, '/verification/result');
+});
+
+test('0.2 : champ inconnu refusé, dans verification et dans criterion', () => {
+  const inBlock = v02((r) => (r.verification.evidence_url = 'x'));
+  assert.ok(inBlock.some((e) => e.path === '/verification' && /« evidence_url »/.test(e.reason)));
+  const inCriterion = v02((r) => (r.verification.criterion.target = 'x'));
+  assert.ok(inCriterion.some((e) => e.path === '/verification/criterion'));
+  const atRoot = v02((r) => (r.unexpected_field = true));
+  assert.ok(atRoot.some((e) => /« unexpected_field »/.test(e.reason)));
+});
+
+test('0.2 : statement limité à 280 caractères', () => {
+  assert.deepEqual(v02((r) => (r.verification.criterion.statement = 'é'.repeat(280))), []);
+  const errors = v02((r) => (r.verification.criterion.statement = 'é'.repeat(281)));
+  assert.ok(errors.some((e) => e.path === '/verification/criterion/statement'));
+  assert.ok(v02((r) => (r.verification.criterion.statement = '')).length > 0);
+});
+
+test('0.2 : checked_at mal formé refusé', () => {
+  for (const bad of ['2026-01-01T10:55:00', '2026-01-01', 'hier', '2026-13-01T10:55:00Z', 1767264900]) {
+    const errors = v02((r) => (r.verification.checked_at = bad));
+    assert.ok(errors.some((e) => e.path === '/verification/checked_at'), String(bad));
+  }
+});
+
+test('0.2 : champs requis du bloc', () => {
+  for (const field of ['criterion', 'method', 'checked_at', 'result']) {
+    const errors = v02((r) => delete r.verification[field]);
+    assert.ok(errors.some((e) => e.reason.includes(`« ${field} »`)), field);
+  }
+  for (const field of ['type', 'statement']) {
+    const errors = v02((r) => delete r.verification.criterion[field]);
+    assert.ok(errors.some((e) => e.reason.includes(`« ${field} »`)), field);
+  }
+});
+
+test('0.2 : types des champs optionnels', () => {
+  assert.ok(v02((r) => (r.verification.observed_status = '200')).length > 0);
+  assert.ok(v02((r) => (r.verification.observed_status = 200.5)).length > 0);
+  assert.ok(v02((r) => (r.verification.observed_status = 42)).length > 0);
+  assert.ok(v02((r) => (r.verification.failure_signature_hash = 'ABC')).length > 0);
+  assert.ok(v02((r) => (r.verification.failure_signature_hash = 'F'.repeat(64))).length > 0);
+  assert.deepEqual(v02((r) => delete r.verification.observed_status), []);
+  for (const type of ['http_2xx_no_429', 'schema_valid', 'test_exit_0', 'other']) {
+    assert.deepEqual(v02((r) => (r.verification.criterion.type = type)), [], type);
+  }
+  assert.ok(v02((r) => (r.verification.criterion.type = 'file_hash')).length > 0);
+});
+
+test('0.2 block : auth_scheme en texte libre, avertissement sans rejet', () => {
+  const known = load('valid-0.2-block.json');
+  assert.deepEqual(validateRecord(known), []);
+  assert.deepEqual(warnRecord(known), []);
+  assert.deepEqual(RECOMMENDED_AUTH_SCHEMES, ['oauth2', 'api_key', 'hmac', 'jwt', 'mtls', 'other']);
+
+  const unknown = load('valid-0.2-block.json');
+  unknown.block.auth_scheme = 'aws_sigv4';
+  rehash(unknown);
+  assert.deepEqual(validateRecord(unknown), []);
+  const warnings = warnRecord(unknown);
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0].path, '/block/auth_scheme');
+  assert.match(warnings[0].reason, /« aws_sigv4 »/);
+
+  const empty = load('valid-0.2-block.json');
+  empty.block.auth_scheme = '';
+  assert.ok(validateRecord(rehash(empty)).some((e) => e.path === '/block/auth_scheme'));
+});
+
+const withScheme = (scheme) => {
+  const record = load('valid-0.2-block.json');
+  record.block.auth_scheme = scheme;
+  return validateRecord(rehash(record));
+};
+
+test('0.2 block : auth_scheme, une URL est refusée', () => {
+  for (const url of ['https://login.example.com/oauth2', 'login.example.com', 'oauth2:']) {
+    const errors = withScheme(url);
+    assert.ok(errors.some((e) => e.path === '/block/auth_scheme' && /motif/.test(e.reason)), url);
+  }
+});
+
+test('0.2 block : auth_scheme, une chaîne longue est refusée', () => {
+  assert.deepEqual(withScheme('a'.repeat(32)), []);
+  const errors = withScheme('a'.repeat(33));
+  assert.ok(errors.some((e) => e.path === '/block/auth_scheme' && /motif/.test(e.reason)));
+  for (const bad of ['OAuth2', 'bearer abc', 'Bearer eyJhbGciOiJIUzI1NiJ9.e30.x']) {
+    assert.ok(withScheme(bad).some((e) => e.path === '/block/auth_scheme'), bad);
+  }
+  for (const value of RECOMMENDED_AUTH_SCHEMES) assert.deepEqual(withScheme(value), [], value);
+});
+
+test('0.2 block : CLI, valeur inconnue → VALID, code 0, avertissement sur stderr', () => {
+  const { mkdtempSync, writeFileSync, rmSync } = require('node:fs');
+  const os = require('node:os');
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'ohr-'));
+  try {
+    const record = load('valid-0.2-block.json');
+    record.block.auth_scheme = 'aws_sigv4';
+    const file = path.join(dir, 'record.json');
+    writeFileSync(file, JSON.stringify(rehash(record)));
+    const result = cli(file);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(result.stdout, 'VALID\n');
+    assert.match(result.stderr, /^AVERTISSEMENT {2}\/block\/auth_scheme : valeur non répertoriée « aws_sigv4 »/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('0.2 block : champs hors du format refusés, objet vide refusé', () => {
+  for (const field of ['issuer', 'error_code', 'requested_scope', 'token']) {
+    const record = load('valid-0.2-block.json');
+    record.block[field] = field === 'requested_scope' ? ['x'] : 'x';
+    const errors = validateRecord(rehash(record));
+    assert.ok(errors.some((e) => e.path === '/block' && e.reason.includes(`« ${field} »`)), field);
+  }
+  const empty = load('valid-0.2-block.json');
+  empty.block = {};
+  assert.ok(validateRecord(rehash(empty)).some((e) => e.path === '/block'));
+
+  const badSource = load('valid-0.2-block.json');
+  badSource.block.error_source = 'log';
+  assert.ok(validateRecord(rehash(badSource)).some((e) => e.path === '/block/error_source'));
+
+  const badTime = load('valid-0.2-block.json');
+  badTime.block.observed_at = '2026-01-01T09:58:00';
+  assert.ok(validateRecord(rehash(badTime)).some((e) => e.path === '/block/observed_at'));
+});
+
+test('0.1 : block reste un champ inconnu, sans avertissement', () => {
+  const record = load('valid-success.json');
+  record.block = { auth_scheme: 'aws_sigv4' };
+  assert.ok(validateRecord(rehash(record)).some((e) => /« block »/.test(e.reason)));
+  assert.deepEqual(warnRecord(record), []);
+});
+
+test('0.2 : le bloc entre dans le hash', () => {
+  const record = load('valid-0.2-success.json');
+  record.verification.method = 'issuer_replay';
+  const errors = validateRecord(record);
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].path, '/integrity/hash');
 });
 
 test('schéma : pas de score ajouté, identifiant courriel refusé', () => {
@@ -147,6 +353,14 @@ const EXPECTED = {
   'invalid-wrong-hash.json': {
     status: 1,
     output: /^INVALID\n {2}\/integrity\/hash : hash incorrect : [^\n]+\n$/,
+  },
+  'valid-0.2-success.json': { status: 0, output: /^VALID\n$/ },
+  'valid-0.2-failure.json': { status: 0, output: /^VALID\n$/ },
+  'valid-0.2-no-verification.json': { status: 0, output: /^VALID\n$/ },
+  'valid-0.2-block.json': { status: 0, output: /^VALID\n$/ },
+  'invalid-0.2-inconsistent-result.json': {
+    status: 1,
+    output: /^INVALID\n {2}\/verification\/result : incohérent avec le verdict : [^\n]+\n$/,
   },
 };
 

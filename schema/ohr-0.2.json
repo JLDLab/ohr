@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ohr:schema:0.2",
+  "title": "Open Handoff Record v0.2",
+  "description": "Brouillon non adopté (propositions 0002 et 0003). Identique à la v0.1, plus les blocs optionnels block et verification.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ohr_version",
+    "record_id",
+    "reference",
+    "issuer",
+    "requester_agent",
+    "specialist_agent",
+    "timeline",
+    "verdict",
+    "integrity"
+  ],
+  "properties": {
+    "ohr_version": { "const": "0.2" },
+    "record_id": {
+      "type": "string",
+      "pattern": "^(test-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "UUID du record. Le préfixe test- est réservé aux fixtures de test."
+    },
+    "reference": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Référence lisible, unique chez l'émetteur."
+    },
+    "issuer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 }
+      }
+    },
+    "requester_agent": { "$ref": "#/$defs/agent" },
+    "specialist_agent": { "$ref": "#/$defs/agent" },
+    "timeline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["routed_at", "handoff_started_at", "verdict_at"],
+      "properties": {
+        "routed_at": { "$ref": "#/$defs/timestamp" },
+        "handoff_started_at": { "$ref": "#/$defs/timestamp" },
+        "verdict_at": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome", "statement"],
+      "properties": {
+        "outcome": { "enum": ["success", "failure"] },
+        "statement": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Texte du verdict. Aucune donnée de contact."
+        }
+      }
+    },
+    "block": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "description": "Proposition 0002 : le refus observé par le demandeur. Sous-ensemble sans donnée client : issuer, error_code et requested_scope ne sont pas admis.",
+      "properties": {
+        "http_status": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599,
+          "description": "Statut de l'appel refusé, par exemple 401 ou 403."
+        },
+        "error_source": {
+          "enum": ["www_authenticate_header", "response_body", "token_endpoint"],
+          "description": "Où le code d'erreur a été lu."
+        },
+        "auth_scheme": {
+          "type": "string",
+          "pattern": "^[a-z0-9_-]{1,32}$",
+          "description": "Schéma d'authentification de l'appel refusé. Texte libre, pas une énumération, limité au motif ^[a-z0-9_-]{1,32}$ (ni URL, ni espace, ni valeur longue). Valeurs recommandées : docs/registry/schemes.md. Une valeur inconnue produit un avertissement du validateur, jamais une erreur.",
+          "examples": ["oauth2", "api_key", "hmac", "jwt", "mtls", "other"]
+        },
+        "observed_at": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["criterion", "method", "checked_at", "result"],
+      "description": "Comment le verdict a été établi. Aucune donnée client : ni URL, ni hôte, ni identifiant de compte, ni secret.",
+      "properties": {
+        "criterion": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "statement"],
+          "properties": {
+            "type": {
+              "enum": ["http_2xx", "http_2xx_no_429", "schema_valid", "test_exit_0", "other"]
+            },
+            "statement": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 280,
+              "description": "Le critère en une phrase, lisible par un humain. Ne nomme ni le client ni son système."
+            }
+          }
+        },
+        "method": {
+          "enum": ["issuer_replay", "issuer_confirmation", "requester_attestation"],
+          "description": "Qui a constaté le résultat, et comment."
+        },
+        "checked_at": { "$ref": "#/$defs/timestamp" },
+        "result": {
+          "enum": ["pass", "fail"],
+          "description": "pass si et seulement si verdict.outcome vaut success (contrôlé par le validateur)."
+        },
+        "observed_status": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599,
+          "description": "Code HTTP observé au moment du constat."
+        },
+        "failure_signature_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Hachage hexadécimal de la signature de panne, déjà public. Jamais la signature en clair."
+        }
+      }
+    },
+    "integrity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hash"],
+      "properties": {
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 du record canonique, sans le champ integrity."
+        }
+      }
+    }
+  },
+  "if": {
+    "required": ["record_id"],
+    "properties": { "record_id": { "type": "string", "pattern": "^test-" } }
+  },
+  "then": {
+    "properties": {
+      "issuer": {
+        "type": "object",
+        "properties": {
+          "name": { "const": "TEST FIXTURE — not a real handoff" }
+        }
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "issuer": {
+        "type": "object",
+        "properties": {
+          "name": { "not": { "const": "TEST FIXTURE — not a real handoff" } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "operator_accountable"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]+$",
+          "description": "Identifiant opaque de l'agent. Jamais un contact : le caractère @ est refusé."
+        },
+        "operator_accountable": {
+          "type": "boolean",
+          "description": "Vrai si un opérateur humain répond de cet agent."
+        }
+      }
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Horodatage machine, copié tel quel depuis la source."
+    }
+  }
+}
