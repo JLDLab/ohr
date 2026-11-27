@@ -1,3 +1,5 @@
+> **Remplacé par la [proposition 0003](0003-verification.md) (27/11/2026).** Ce brouillon est conservé pour l'historique et n'est plus discuté. Son champ `evidence_url` est écarté pour des raisons de confidentialité : une URL de preuve peut exposer l'hôte, le chemin, le compte ou les données du client, et son contenu peut changer après coup. La 0003 ne place aucune URL dans le record : la preuve reste chez l'émetteur ou le demandeur.
+
 # Proposition OHR 0.2 : champ `verification`
 
 *Proposition du 04/11/2026, non adoptée. `schema/ohr-0.1.json` n'est pas modifié. Méthodes définies dans [`docs/unblock-criteria.md`](../unblock-criteria.md).*
