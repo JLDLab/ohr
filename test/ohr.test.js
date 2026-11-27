@@ -7,7 +7,13 @@ const { createHash } = require('node:crypto');
 const { readdirSync, readFileSync } = require('node:fs');
 const path = require('node:path');
 
-const { canonicalize, computeHash, validateRecord } = require('../validate/index.js');
+const {
+  canonicalize,
+  computeHash,
+  validateRecord,
+  warnRecord,
+  RECOMMENDED_AUTH_SCHEMES,
+} = require('../validate/index.js');
 const schema = require('../schema/ohr-0.1.json');
 const schemaV02 = require('../schema/ohr-0.2.json');
 
@@ -152,6 +158,71 @@ test('0.2 : types des champs optionnels', () => {
   assert.ok(v02((r) => (r.verification.criterion.type = 'file_hash')).length > 0);
 });
 
+test('0.2 block : auth_scheme en texte libre, avertissement sans rejet', () => {
+  const known = load('valid-0.2-block.json');
+  assert.deepEqual(validateRecord(known), []);
+  assert.deepEqual(warnRecord(known), []);
+  assert.deepEqual(RECOMMENDED_AUTH_SCHEMES, ['oauth2', 'api_key', 'hmac', 'jwt', 'mtls', 'other']);
+
+  const unknown = load('valid-0.2-block.json');
+  unknown.block.auth_scheme = 'aws_sigv4';
+  rehash(unknown);
+  assert.deepEqual(validateRecord(unknown), []);
+  const warnings = warnRecord(unknown);
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0].path, '/block/auth_scheme');
+  assert.match(warnings[0].reason, /« aws_sigv4 »/);
+
+  const empty = load('valid-0.2-block.json');
+  empty.block.auth_scheme = '';
+  assert.ok(validateRecord(rehash(empty)).some((e) => e.path === '/block/auth_scheme'));
+});
+
+test('0.2 block : CLI, valeur inconnue → VALID, code 0, avertissement sur stderr', () => {
+  const { mkdtempSync, writeFileSync, rmSync } = require('node:fs');
+  const os = require('node:os');
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'ohr-'));
+  try {
+    const record = load('valid-0.2-block.json');
+    record.block.auth_scheme = 'aws_sigv4';
+    const file = path.join(dir, 'record.json');
+    writeFileSync(file, JSON.stringify(rehash(record)));
+    const result = cli(file);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(result.stdout, 'VALID\n');
+    assert.match(result.stderr, /^AVERTISSEMENT {2}\/block\/auth_scheme : valeur non répertoriée « aws_sigv4 »/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('0.2 block : champs hors du format refusés, objet vide refusé', () => {
+  for (const field of ['issuer', 'error_code', 'requested_scope', 'token']) {
+    const record = load('valid-0.2-block.json');
+    record.block[field] = field === 'requested_scope' ? ['x'] : 'x';
+    const errors = validateRecord(rehash(record));
+    assert.ok(errors.some((e) => e.path === '/block' && e.reason.includes(`« ${field} »`)), field);
+  }
+  const empty = load('valid-0.2-block.json');
+  empty.block = {};
+  assert.ok(validateRecord(rehash(empty)).some((e) => e.path === '/block'));
+
+  const badSource = load('valid-0.2-block.json');
+  badSource.block.error_source = 'log';
+  assert.ok(validateRecord(rehash(badSource)).some((e) => e.path === '/block/error_source'));
+
+  const badTime = load('valid-0.2-block.json');
+  badTime.block.observed_at = '2026-01-01T09:58:00';
+  assert.ok(validateRecord(rehash(badTime)).some((e) => e.path === '/block/observed_at'));
+});
+
+test('0.1 : block reste un champ inconnu, sans avertissement', () => {
+  const record = load('valid-success.json');
+  record.block = { auth_scheme: 'aws_sigv4' };
+  assert.ok(validateRecord(rehash(record)).some((e) => /« block »/.test(e.reason)));
+  assert.deepEqual(warnRecord(record), []);
+});
+
 test('0.2 : le bloc entre dans le hash', () => {
   const record = load('valid-0.2-success.json');
   record.verification.method = 'issuer_replay';
@@ -263,6 +334,7 @@ const EXPECTED = {
   'valid-0.2-success.json': { status: 0, output: /^VALID\n$/ },
   'valid-0.2-failure.json': { status: 0, output: /^VALID\n$/ },
   'valid-0.2-no-verification.json': { status: 0, output: /^VALID\n$/ },
+  'valid-0.2-block.json': { status: 0, output: /^VALID\n$/ },
   'invalid-0.2-inconsistent-result.json': {
     status: 1,
     output: /^INVALID\n {2}\/verification\/result : incohérent avec le verdict : [^\n]+\n$/,

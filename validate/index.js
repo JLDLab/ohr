@@ -10,6 +10,8 @@ const ajv = new Ajv2020({ allErrors: true, strict: true });
 addFormats(ajv);
 const VALIDATORS = { '0.1': ajv.compile(schemaV01), '0.2': ajv.compile(schemaV02) };
 const VERSIONS = Object.keys(VALIDATORS);
+/** Valeurs recommandées de block.auth_scheme : une seule source, les examples du schéma 0.2. */
+const RECOMMENDED_AUTH_SCHEMES = schemaV02.properties.block.properties.auth_scheme.examples;
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -108,6 +110,8 @@ function describeSchemaError(error) {
       return 'valeur vide';
     case 'maxLength':
       return `texte trop long : ${params.limit} caractères au plus`;
+    case 'minProperties':
+      return 'objet vide';
     case 'minimum':
     case 'maximum':
       return `valeur hors bornes : ${params.comparison} ${params.limit}`;
@@ -163,4 +167,22 @@ function validateRecord(record) {
   return errors;
 }
 
-module.exports = { canonicalize, computeHash, validateRecord };
+/**
+ * Avertissements : ne rendent jamais un record invalide.
+ * 0.2 : block.auth_scheme absent du registre des valeurs recommandées.
+ */
+function warnRecord(record) {
+  if (!isObject(record) || record.ohr_version !== '0.2' || !isObject(record.block)) return [];
+  const scheme = record.block.auth_scheme;
+  if (typeof scheme !== 'string' || scheme === '' || RECOMMENDED_AUTH_SCHEMES.includes(scheme)) {
+    return [];
+  }
+  return [
+    {
+      path: '/block/auth_scheme',
+      reason: `valeur non répertoriée « ${scheme} », conservée telle quelle (valeurs recommandées : ${RECOMMENDED_AUTH_SCHEMES.join(', ')} ; voir docs/registry/schemes.md)`,
+    },
+  ];
+}
+
+module.exports = { canonicalize, computeHash, validateRecord, warnRecord, RECOMMENDED_AUTH_SCHEMES };

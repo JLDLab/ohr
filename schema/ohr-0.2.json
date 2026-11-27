@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:ohr:schema:0.2",
   "title": "Open Handoff Record v0.2",
-  "description": "Brouillon non adopté (proposition 0003). Identique à la v0.1, plus le bloc optionnel verification.",
+  "description": "Brouillon non adopté (propositions 0002 et 0003). Identique à la v0.1, plus les blocs optionnels block et verification.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -59,6 +59,31 @@
           "minLength": 1,
           "description": "Texte du verdict. Aucune donnée de contact."
         }
+      }
+    },
+    "block": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "description": "Proposition 0002 : le refus observé par le demandeur. Sous-ensemble sans donnée client : issuer, error_code et requested_scope ne sont pas admis.",
+      "properties": {
+        "http_status": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599,
+          "description": "Statut de l'appel refusé, par exemple 401 ou 403."
+        },
+        "error_source": {
+          "enum": ["www_authenticate_header", "response_body", "token_endpoint"],
+          "description": "Où le code d'erreur a été lu."
+        },
+        "auth_scheme": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Schéma d'authentification de l'appel refusé. Texte libre, pas une énumération. Valeurs recommandées : docs/registry/schemes.md. Une valeur inconnue produit un avertissement du validateur, jamais une erreur.",
+          "examples": ["oauth2", "api_key", "hmac", "jwt", "mtls", "other"]
+        },
+        "observed_at": { "$ref": "#/$defs/timestamp" }
       }
     },
     "verification": {

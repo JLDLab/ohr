@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.2 — non taguée — 27/11/2026 — bloc `verification` (brouillon, non adopté). Aucun record réel publié à cette date.
+## 0.2 — non taguée — 27/11/2026 — blocs `verification` et `block` (brouillon, non adopté). Aucun record réel publié à cette date.
+
+- [Proposition 0002](docs/proposals/0002-auth-block-context.md) : bloc optionnel `block` dans le schéma 0.2, réduit à `http_status`, `error_source`, `auth_scheme` et `observed_at`. `auth_scheme` est un texte libre : une valeur absente du [registre](docs/registry/schemes.md) produit un avertissement sur la sortie d'erreur, jamais un rejet. Raison : appliquer au format la règle de compatibilité du registre. `issuer`, `error_code` et `requested_scope` sont laissés hors du schéma. Raison : aucune donnée client dans le format (un hôte, un identifiant de locataire ou d'application). Fixture `valid-0.2-block.json`.
 
 - [Proposition 0003](docs/proposals/0003-verification.md) : bloc optionnel `verification` (`criterion.type`, `criterion.statement`, `method`, `checked_at`, `result`, `observed_status`, `failure_signature_hash`). Raison : un record dit `success` ou `failure` sans dire comment ce verdict a été établi. Elle remplace le brouillon du 04/11 ([`ohr-0.2-verification.md`](docs/proposals/ohr-0.2-verification.md)), qui plaçait une URL de preuve dans le record.
 - Nouveau schéma [`schema/ohr-0.2.json`](schema/ohr-0.2.json). `schema/ohr-0.1.json` est inchangé.

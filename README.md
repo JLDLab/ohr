@@ -30,7 +30,8 @@ La version 0.2 ajoute un bloc optionnel `verification`, qui dit comment le verdi
 
 - Le validateur applique le schéma de la version déclarée dans `ohr_version` (`"0.1"` ou `"0.2"`). Tout record 0.1 valide le reste.
 - En 0.2, `verification.result` vaut `pass` si et seulement si `verdict.outcome` vaut `success` ; sinon le record est refusé.
-- Le bloc ne contient aucune donnée client : ni URL, ni hôte, ni identifiant de compte, ni secret.
+- Elle ajoute aussi un bloc optionnel `block` ([proposition 0002](docs/proposals/0002-auth-block-context.md)) : statut de l'appel refusé, source du code d'erreur, schéma d'authentification (`auth_scheme`, texte libre) et date du refus. Une valeur de `auth_scheme` absente du [registre](docs/registry/schemes.md) produit un avertissement sur la sortie d'erreur ; le record reste `VALID`.
+- Ces blocs ne contiennent aucune donnée client : ni URL, ni hôte, ni identifiant de compte, ni secret.
 - Aucun record réel ne porte encore ce bloc. La 0.2 n'est pas taguée.
 
 Exemples : `npx ohr-validate test/fixtures/valid-0.2-success.json` affiche `VALID` ; `test/fixtures/invalid-0.2-inconsistent-result.json` affiche `INVALID` avec l'erreur `/verification/result`.
