@@ -178,6 +178,29 @@ test('0.2 block : auth_scheme en texte libre, avertissement sans rejet', () => {
   assert.ok(validateRecord(rehash(empty)).some((e) => e.path === '/block/auth_scheme'));
 });
 
+const withScheme = (scheme) => {
+  const record = load('valid-0.2-block.json');
+  record.block.auth_scheme = scheme;
+  return validateRecord(rehash(record));
+};
+
+test('0.2 block : auth_scheme, une URL est refusée', () => {
+  for (const url of ['https://login.example.com/oauth2', 'login.example.com', 'oauth2:']) {
+    const errors = withScheme(url);
+    assert.ok(errors.some((e) => e.path === '/block/auth_scheme' && /motif/.test(e.reason)), url);
+  }
+});
+
+test('0.2 block : auth_scheme, une chaîne longue est refusée', () => {
+  assert.deepEqual(withScheme('a'.repeat(32)), []);
+  const errors = withScheme('a'.repeat(33));
+  assert.ok(errors.some((e) => e.path === '/block/auth_scheme' && /motif/.test(e.reason)));
+  for (const bad of ['OAuth2', 'bearer abc', 'Bearer eyJhbGciOiJIUzI1NiJ9.e30.x']) {
+    assert.ok(withScheme(bad).some((e) => e.path === '/block/auth_scheme'), bad);
+  }
+  for (const value of RECOMMENDED_AUTH_SCHEMES) assert.deepEqual(withScheme(value), [], value);
+});
+
 test('0.2 block : CLI, valeur inconnue → VALID, code 0, avertissement sur stderr', () => {
   const { mkdtempSync, writeFileSync, rmSync } = require('node:fs');
   const os = require('node:os');
